@@ -3,6 +3,8 @@ package `in`.wizhy.calendar.domain.validation
 import `in`.wizhy.calendar.domain.model.EventTiming
 import `in`.wizhy.calendar.domain.recurrence.RecurrenceEndType
 import `in`.wizhy.calendar.domain.recurrence.RecurrenceRule
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -26,6 +28,9 @@ object EventValidator {
         timing: EventTiming,
         calendarId: Long,
         recurrenceRule: RecurrenceRule? = null,
+        disallowPast: Boolean = false,
+        nowInstant: Instant = Instant.now(),
+        today: LocalDate = LocalDate.now(),
     ): EventValidationResult {
         val titleError = when {
             title.isBlank() -> "Event title is required."
@@ -34,19 +39,19 @@ object EventValidator {
         }
 
         val timingError = when (timing) {
-            is EventTiming.AllDay -> {
-                if (timing.endDate.isBefore(timing.startDate)) {
+            is EventTiming.AllDay -> when {
+                timing.endDate.isBefore(timing.startDate) ->
                     "End date cannot be before start date."
-                } else {
-                    null
-                }
+                disallowPast && timing.startDate.isBefore(today) ->
+                    "Past dates are not allowed. Please choose today or a future date."
+                else -> null
             }
-            is EventTiming.Timed -> {
-                if (!timing.end.isAfter(timing.start)) {
+            is EventTiming.Timed -> when {
+                !timing.end.isAfter(timing.start) ->
                     "End time must be after start time."
-                } else {
-                    null
-                }
+                disallowPast && timing.start.isBefore(nowInstant.minusSeconds(59)) ->
+                    "Past date and time are not allowed. Please choose the current or a future time."
+                else -> null
             }
         }
 

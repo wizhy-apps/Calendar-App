@@ -25,8 +25,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import `in`.wizhy.calendar.DeviceCalendarRoute
@@ -42,6 +45,7 @@ import `in`.wizhy.calendar.ui.components.WizhySectionTopBar
 import `in`.wizhy.calendar.ui.navigation.BottomNavTab
 import `in`.wizhy.calendar.ui.screens.CalendarShellScreen
 import `in`.wizhy.calendar.ui.screens.agenda.AgendaScreen
+import `in`.wizhy.calendar.ui.screens.calendar.MonthYearPickerDialog
 import `in`.wizhy.calendar.ui.screens.calendars.CalendarsScreen
 import `in`.wizhy.calendar.ui.screens.settings.SettingsScreen
 import `in`.wizhy.calendar.ui.theme.EventColor
@@ -49,6 +53,7 @@ import `in`.wizhy.calendar.ui.theme.ThemeMode
 import `in`.wizhy.calendar.viewmodel.AppShellUiState
 import `in`.wizhy.calendar.viewmodel.CalendarsUiState
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -71,12 +76,14 @@ fun WizhyAppShell(
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
     onTodayClick: () -> Unit,
+    onMonthSelected: (YearMonth) -> Unit = {},
     onThemeModeChange: (ThemeMode) -> Unit,
     onTimeFormatChange: (TimeFormatPreference) -> Unit = {},
     onWeekStartChange: (java.time.DayOfWeek) -> Unit = {},
     onDefaultReminderChange: (Int) -> Unit = {},
     onToggleCalendarVisibility: (WizhyCalendar) -> Unit = {},
     onCreateCalendar: (String, EventColor) -> Unit = { _, _ -> },
+    onAddCatalogCalendar: (String) -> Unit = {},
     onUpdateCalendar: (WizhyCalendar, String, EventColor) -> Unit = { _, _, _ -> },
     onDeleteCalendar: (WizhyCalendar) -> Unit = {},
     onClearCalendarError: () -> Unit = {},
@@ -84,6 +91,7 @@ fun WizhyAppShell(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var showMonthYearPicker by remember { mutableStateOf(false) }
 
     val monthYearTitle = remember(uiState.displayedMonth) {
         uiState.displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
@@ -118,6 +126,7 @@ fun WizhyAppShell(
                                 }
                             },
                             onSearchClick = { onNavigate(SearchRoute) },
+                            onTitleClick = { showMonthYearPicker = true },
                         )
 
                         BottomNavTab.AGENDA -> WizhySectionTopBar(
@@ -187,11 +196,13 @@ fun WizhyAppShell(
                         onCreateEventClick = {
                             onNavigate(EventCreateRoute(initialDateIso = uiState.selectedDate.toString()))
                         },
+                        onMonthTitleClick = { showMonthYearPicker = true },
                         modifier = contentModifier,
                     )
 
                     BottomNavTab.AGENDA -> AgendaScreen(
                         agendaGroups = uiState.agendaGroups,
+                        pastAgendaGroups = uiState.pastAgendaGroups,
                         onEventClick = { eventId -> onNavigate(EventDetailRoute(eventId)) },
                         onCreateEventClick = {
                             onNavigate(EventCreateRoute(initialDateIso = uiState.selectedDate.toString()))
@@ -203,6 +214,7 @@ fun WizhyAppShell(
                         uiState = calendarsUiState,
                         onToggleVisibility = onToggleCalendarVisibility,
                         onCreateCalendar = onCreateCalendar,
+                        onAddCatalogCalendar = onAddCatalogCalendar,
                         onUpdateCalendar = onUpdateCalendar,
                         onDeleteCalendar = onDeleteCalendar,
                         onOpenDeviceIntegration = { onNavigate(DeviceCalendarRoute) },
@@ -223,6 +235,17 @@ fun WizhyAppShell(
                 }
             }
         }
+    }
+
+    if (showMonthYearPicker) {
+        MonthYearPickerDialog(
+            initialYearMonth = uiState.displayedMonth,
+            onSelect = { yearMonth ->
+                onMonthSelected(yearMonth)
+                showMonthYearPicker = false
+            },
+            onDismiss = { showMonthYearPicker = false },
+        )
     }
 }
 

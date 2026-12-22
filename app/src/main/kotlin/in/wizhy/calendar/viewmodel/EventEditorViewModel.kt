@@ -70,13 +70,27 @@ class EventEditorViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        EventEditorUiState(
-            isEditMode = editingEventId != null,
-            eventId = editingEventId ?: 0L,
-            occurrenceDate = occurrenceDate,
-            startDate = occurrenceDate ?: initialDate,
-            endDate = occurrenceDate ?: initialDate,
-        ),
+        run {
+            val baseDate = occurrenceDate ?: initialDate
+            val today = LocalDate.now()
+            val (defaultStartTime, defaultEndTime) = if (editingEventId == null && baseDate == today) {
+                val now = LocalTime.now().withSecond(0).withNano(0)
+                val nextHour = if (now.hour < 22) LocalTime.of(now.hour + 1, 0) else now
+                val end = if (nextHour.hour < 23) nextHour.plusHours(1) else LocalTime.of(23, 59)
+                nextHour to end
+            } else {
+                LocalTime.of(9, 0) to LocalTime.of(10, 0)
+            }
+            EventEditorUiState(
+                isEditMode = editingEventId != null,
+                eventId = editingEventId ?: 0L,
+                occurrenceDate = occurrenceDate,
+                startDate = baseDate,
+                endDate = baseDate,
+                startTime = defaultStartTime,
+                endTime = defaultEndTime,
+            )
+        },
     )
     val uiState: StateFlow<EventEditorUiState> = _uiState.asStateFlow()
 
@@ -307,6 +321,7 @@ class EventEditorViewModel(
             timing = timing,
             calendarId = state.selectedCalendarId,
             recurrenceRule = recurrenceRule,
+            disallowPast = true,
         )
 
         if (!validation.isValid) {

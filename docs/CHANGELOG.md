@@ -4,6 +4,17 @@
 
 ---
 
+## [1.1.0] — 2026-12-22 — Month Swipe, Picker, Animated Editor, Past Validation & World Holiday Calendars
+
+### Added & Improved
+- **Month Calendar Swipe & Picker (Phase 1):** Horizontal swipe gestures on the month grid (right-to-left → next month, left-to-right → previous month) and clickable Month & Year header opening `MonthYearPickerDialog` with scrollable year selector, 12-month grid, and quick **This month** jump.
+- **Animated Event Editor Sheet (Phase 2):** Slide-up bottom-to-top entrance animation for `EventEditorScreen`, rounded sheet header with drag handle, fading backdrop scrim, and swipe-down gesture (plus `BackHandler` and `X` button) to smoothly dismiss.
+- **Past Date/Time Validation & Agenda Polish (Phase 3):** Updated `EventValidator` to reject past all-day dates and past timed date/times when saving; defaulted new today-events to the next hour; added **Upcoming** and **Past** filter chips with counts on `AgendaScreen` (showing past 90 days newest-first).
+- **Offline World & Holiday Calendars Catalog (Phase 4):** Added `HolidayCalendarCatalog` (2025–2028) covering India Holidays & Festivals, US Holidays & Observances, UK Bank Holidays, Chinese / Lunar Festivals, Islamic (Hijri) Observances, and International Observances with one-tap offline seeding in `CalendarsScreen`.
+- **Tests:** Added `HolidayCalendarCatalogTest` and 3 past-date/time tests in `EventValidatorTest`; updated `EventEditorViewModelTest` to use dynamic future dates.
+
+---
+
 ## [1.0.0] — 2026-11-28 — Phase 10 Complete (Release Candidate)
 
 ### Added & Finalized

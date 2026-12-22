@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
                         onPreviousDay = shellViewModel::previousDay,
                         onNextDay = shellViewModel::nextDay,
                         onTodayClick = shellViewModel::jumpToToday,
+                        onMonthSelected = shellViewModel::jumpToMonth,
                         onThemeModeChange = shellViewModel::setThemeMode,
                         onTimeFormatChange = shellViewModel::setTimeFormat,
                         onWeekStartChange = shellViewModel::setFirstDayOfWeek,

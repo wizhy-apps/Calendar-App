@@ -59,4 +59,52 @@ class EventValidatorTest {
         assertNull(result.timingError)
         assertNull(result.calendarError)
     }
+
+    @Test
+    fun `past all-day date fails validation when disallowPast is true`() {
+        val today = LocalDate.of(2026, 12, 22)
+        val result = EventValidator.validate(
+            title = "Old event",
+            timing = EventTiming.AllDay(today.minusDays(1), today.minusDays(1)),
+            calendarId = 1L,
+            disallowPast = true,
+            today = today,
+        )
+        assertFalse(result.isValid)
+        assertNotNull(result.timingError)
+    }
+
+    @Test
+    fun `past timed event fails validation when disallowPast is true`() {
+        val now = Instant.parse("2026-12-22T12:00:00Z")
+        val result = EventValidator.validate(
+            title = "Late meeting",
+            timing = EventTiming.Timed(
+                start = now.minusSeconds(3600),
+                end = now.plusSeconds(1800),
+            ),
+            calendarId = 1L,
+            disallowPast = true,
+            nowInstant = now,
+        )
+        assertFalse(result.isValid)
+        assertNotNull(result.timingError)
+    }
+
+    @Test
+    fun `current or future timed event passes validation when disallowPast is true`() {
+        val now = Instant.parse("2026-12-22T12:00:00Z")
+        val result = EventValidator.validate(
+            title = "Upcoming meeting",
+            timing = EventTiming.Timed(
+                start = now,
+                end = now.plusSeconds(3600),
+            ),
+            calendarId = 1L,
+            disallowPast = true,
+            nowInstant = now,
+        )
+        assertTrue(result.isValid)
+        assertNull(result.timingError)
+    }
 }

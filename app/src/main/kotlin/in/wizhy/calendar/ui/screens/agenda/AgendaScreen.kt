@@ -18,13 +18,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Upcoming
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,44 +54,85 @@ fun AgendaScreen(
     onEventClick: (Long) -> Unit,
     onCreateEventClick: () -> Unit,
     modifier: Modifier = Modifier,
+    pastAgendaGroups: List<AgendaDayGroup> = emptyList(),
     today: LocalDate = LocalDate.now(),
 ) {
     val spacing = LocalWizhySpacing.current
+    var showPastEvents by remember { mutableStateOf(false) }
+    val displayedGroups = if (showPastEvents) pastAgendaGroups else agendaGroups
 
-    if (agendaGroups.isEmpty()) {
-        WizhyEmptyState(
-            icon = Icons.Rounded.ViewAgenda,
-            title = "Nothing scheduled",
-            subtitle = "Tap + to create your first upcoming event.",
-            actionLabel = "Create event",
-            onActionClick = onCreateEventClick,
-            modifier = modifier,
-        )
-    } else {
-        LazyColumn(
-            modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                horizontal = spacing.screen,
-                vertical = spacing.sm,
-            ),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.screen, vertical = spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            agendaGroups.forEach { group ->
-                item(key = "header_${group.date}") {
-                    AgendaDateHeader(date = group.date, today = today)
-                }
-                items(
-                    items = group.events,
-                    key = { event -> "${group.date}_${event.id}" },
-                ) { event ->
-                    AgendaEventCard(
-                        event = event,
-                        onClick = { onEventClick(event.id) },
+            FilterChip(
+                selected = !showPastEvents,
+                onClick = { showPastEvents = false },
+                label = { Text("Upcoming (${agendaGroups.sumOf { it.events.size }})") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Upcoming,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
                     )
+                },
+            )
+            FilterChip(
+                selected = showPastEvents,
+                onClick = { showPastEvents = true },
+                label = { Text("Past (${pastAgendaGroups.sumOf { it.events.size }})") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
+        }
+
+        if (displayedGroups.isEmpty()) {
+            WizhyEmptyState(
+                icon = if (showPastEvents) Icons.Rounded.History else Icons.Rounded.ViewAgenda,
+                title = if (showPastEvents) "No past events" else "No upcoming events",
+                subtitle = if (showPastEvents) {
+                    "Events from the last 90 days will appear here."
+                } else {
+                    "Tap + to schedule a new event, or switch to Past to view previous events."
+                },
+                actionLabel = if (showPastEvents) null else "New event",
+                onActionClick = if (showPastEvents) null else onCreateEventClick,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(
+                    horizontal = spacing.screen,
+                    vertical = spacing.sm,
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                displayedGroups.forEach { group ->
+                    item(key = "header_${showPastEvents}_${group.date}") {
+                        AgendaDateHeader(date = group.date, today = today)
+                    }
+                    items(
+                        items = group.events,
+                        key = { event -> "${showPastEvents}_${group.date}_${event.id}" },
+                    ) { event ->
+                        AgendaEventCard(
+                            event = event,
+                            onClick = { onEventClick(event.id) },
+                        )
+                    }
                 }
-            }
-            item {
-                Spacer(modifier = Modifier.height(72.dp))
+                item {
+                    Spacer(modifier = Modifier.height(72.dp))
+                }
             }
         }
     }

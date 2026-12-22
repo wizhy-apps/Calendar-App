@@ -53,6 +53,7 @@ data class AppShellUiState(
     val eventsByDate: Map<LocalDate, List<MonthEventSummary>> = emptyMap(),
     val timelineLayoutsByDate: Map<LocalDate, DayTimelineLayout> = emptyMap(),
     val agendaGroups: List<AgendaDayGroup> = emptyList(),
+    val pastAgendaGroups: List<AgendaDayGroup> = emptyList(),
 ) {
     val userPreferences: UserPreferences
         get() = UserPreferences(
@@ -114,9 +115,10 @@ class AppShellViewModel(
                 val monthStart = month.atDay(1).minusDays(7)
                 val monthEnd = month.atEndOfMonth().plusDays(7)
                 val weekDates = weekDatesFor(selectedDate, firstDayOfWeek)
+                val pastStart = today.minusDays(90)
                 val agendaEnd = today.plusDays(90)
 
-                val rangeStartDate = minOf(monthStart, weekDates.first(), today)
+                val rangeStartDate = minOf(monthStart, weekDates.first(), pastStart)
                 val rangeEndDate = maxOf(monthEnd, weekDates.last(), agendaEnd)
 
                 val zone = ZoneId.systemDefault()
@@ -166,14 +168,29 @@ class AppShellViewModel(
                     fromDate = today,
                     toDate = today.plusDays(90),
                 )
+                val pastAgenda = AgendaBuilder.buildAgenda(
+                    events = events,
+                    calendarsById = calendarsById,
+                    fromDate = today.minusDays(90),
+                    toDate = today.minusDays(1),
+                ).asReversed()
 
-                Triple(monthMap, timelineMap, agenda)
-            }.collect { (monthMap, timelineMap, agenda) ->
+                listOf<Any>(monthMap, timelineMap, agenda, pastAgenda)
+            }.collect { payload ->
+                @Suppress("UNCHECKED_CAST")
+                val monthMap = payload[0] as Map<LocalDate, List<MonthEventSummary>>
+                @Suppress("UNCHECKED_CAST")
+                val timelineMap = payload[1] as Map<LocalDate, DayTimelineLayout>
+                @Suppress("UNCHECKED_CAST")
+                val agenda = payload[2] as List<AgendaDayGroup>
+                @Suppress("UNCHECKED_CAST")
+                val pastAgenda = payload[3] as List<AgendaDayGroup>
                 _uiState.update {
                     it.copy(
                         eventsByDate = monthMap,
                         timelineLayoutsByDate = timelineMap,
                         agendaGroups = agenda,
+                        pastAgendaGroups = pastAgenda,
                     )
                 }
             }
@@ -274,6 +291,16 @@ class AppShellViewModel(
         _uiState.update { it.copy(firstDayOfWeek = day) }
         preferencesRepository?.let { repo ->
             viewModelScope.launch { repo.setWeekStart(day) }
+        }
+    }
+
+    fun jumpToMonth(yearMonth: YearMonth) {
+        _uiState.update { state ->
+            val clampedDay = state.selectedDate.dayOfMonth.coerceAtMost(yearMonth.lengthOfMonth())
+            state.copy(
+                displayedMonth = yearMonth,
+                selectedDate = yearMonth.atDay(clampedDay),
+            )
         }
     }
 

@@ -81,7 +81,8 @@ class EventEditorViewModelTest {
     fun `saveEvent creates valid all-day event and returns savedEventId`() = runTest {
         val eventRepo = FakeEventRepository()
         val calRepo = FakeCalendarRepository()
-        val vm = EventEditorViewModel(eventRepo, calRepo, null, null, LocalDate.of(2026, 11, 28))
+        val futureDate = LocalDate.now().plusDays(1)
+        val vm = EventEditorViewModel(eventRepo, calRepo, null, null, futureDate)
         advanceUntilIdle()
 
         vm.onTitleChange("Conference")
@@ -98,7 +99,7 @@ class EventEditorViewModelTest {
         assertEquals("Bengaluru", stored?.location)
         assertEquals(EventColor.TEAL, stored?.colorOverride)
         assertEquals(
-            EventTiming.AllDay(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 11, 28)),
+            EventTiming.AllDay(futureDate, futureDate),
             stored?.timing,
         )
     }

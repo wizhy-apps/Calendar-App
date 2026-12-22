@@ -31,6 +31,7 @@ import `in`.wizhy.calendar.viewmodel.EventDetailViewModel
 import `in`.wizhy.calendar.viewmodel.EventEditorViewModel
 import `in`.wizhy.calendar.viewmodel.SearchViewModel
 import java.time.LocalDate
+import java.time.YearMonth
 
 @Composable
 fun MainNavigation(
@@ -51,6 +52,7 @@ fun MainNavigation(
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
     onTodayClick: () -> Unit,
+    onMonthSelected: (YearMonth) -> Unit = {},
     onThemeModeChange: (ThemeMode) -> Unit,
     onTimeFormatChange: (TimeFormatPreference) -> Unit,
     onWeekStartChange: (java.time.DayOfWeek) -> Unit,
@@ -90,12 +92,14 @@ fun MainNavigation(
                     onPreviousDay = onPreviousDay,
                     onNextDay = onNextDay,
                     onTodayClick = onTodayClick,
+                    onMonthSelected = onMonthSelected,
                     onThemeModeChange = onThemeModeChange,
                     onTimeFormatChange = onTimeFormatChange,
                     onWeekStartChange = onWeekStartChange,
                     onDefaultReminderChange = onDefaultReminderChange,
                     onToggleCalendarVisibility = calendarsVm::toggleVisibility,
                     onCreateCalendar = calendarsVm::createCalendar,
+                    onAddCatalogCalendar = calendarsVm::addCatalogCalendar,
                     onUpdateCalendar = calendarsVm::updateCalendar,
                     onDeleteCalendar = calendarsVm::deleteCalendar,
                     onClearCalendarError = calendarsVm::clearError,

@@ -3,6 +3,8 @@ package `in`.wizhy.calendar.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import `in`.wizhy.calendar.data.catalog.HolidayCalendarCatalog
+import `in`.wizhy.calendar.data.catalog.HolidayCalendarPack
 import `in`.wizhy.calendar.domain.model.WizhyCalendar
 import `in`.wizhy.calendar.domain.repository.CalendarRepository
 import `in`.wizhy.calendar.domain.repository.EventRepository
@@ -20,6 +22,9 @@ data class CalendarWithCount(
 
 data class CalendarsUiState(
     val calendars: List<CalendarWithCount> = emptyList(),
+    val catalogPacks: List<HolidayCalendarPack> = HolidayCalendarCatalog.packs,
+    val addedCatalogNames: Set<String> = emptySet(),
+    val addingCatalogId: String? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
 )
@@ -46,7 +51,14 @@ class CalendarsViewModel(
                         eventCount = eventRepository.countEventsForCalendar(cal.id),
                     )
                 }
-                _uiState.update { it.copy(calendars = withCounts, isLoading = false) }
+                val names = list.map { it.name }.toSet()
+                _uiState.update {
+                    it.copy(
+                        calendars = withCounts,
+                        addedCatalogNames = names,
+                        isLoading = false,
+                    )
+                }
             }
         }
     }
@@ -87,6 +99,38 @@ class CalendarsViewModel(
         viewModelScope.launch {
             calendarRepository.updateCalendar(calendar.copy(name = trimmed, color = newColor))
             _uiState.update { it.copy(errorMessage = null) }
+        }
+    }
+
+    fun addCatalogCalendar(catalogId: String) {
+        val pack = HolidayCalendarCatalog.findById(catalogId) ?: return
+        if (_uiState.value.addingCatalogId != null) return
+        if (_uiState.value.addedCatalogNames.contains(pack.name)) {
+            _uiState.update { it.copy(errorMessage = "${pack.name} is already added.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(addingCatalogId = catalogId, errorMessage = null) }
+            try {
+                val calendarId = calendarRepository.createCalendar(
+                    WizhyCalendar(
+                        id = 0L,
+                        name = pack.name,
+                        color = pack.color,
+                        isVisible = true,
+                        isDefault = false,
+                        sortOrder = _uiState.value.calendars.size,
+                    ),
+                )
+                val events = HolidayCalendarCatalog.toCalendarEvents(pack, calendarId)
+                events.forEach { event ->
+                    eventRepository.createEvent(event)
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Could not add ${pack.name}.") }
+            } finally {
+                _uiState.update { it.copy(addingCatalogId = null) }
+            }
         }
     }
 
