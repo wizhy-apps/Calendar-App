@@ -83,6 +83,7 @@ fun CalendarShellScreen(
     onCreateEventClick: () -> Unit,
     modifier: Modifier = Modifier,
     onMonthTitleClick: (() -> Unit)? = null,
+    onMonthSelected: ((YearMonth) -> Unit)? = null,
 ) {
     val spacing = LocalWizhySpacing.current
 
@@ -115,6 +116,7 @@ fun CalendarShellScreen(
                     onEventClick = onEventClick,
                     onCreateEventClick = onCreateEventClick,
                     onMonthTitleClick = onMonthTitleClick,
+                    onMonthSelected = onMonthSelected,
                 )
 
                 CalendarViewMode.WEEK -> WeekCalendarView(

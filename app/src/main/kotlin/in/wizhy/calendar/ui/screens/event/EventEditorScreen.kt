@@ -56,6 +56,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -66,6 +67,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -157,32 +159,13 @@ fun EventEditorScreen(
     val context = LocalContext.current
     val spacing = LocalWizhySpacing.current
     val isDark = LocalIsDarkTheme.current
-    val density = LocalDensity.current
-    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
-    val dismissThresholdPx = with(density) { 120.dp.toPx() }
     val scope = rememberCoroutineScope()
-
-    // Slide up from bottom on enter, allow swipe-down from top to dismiss
-    val offsetY = remember { Animatable(screenHeightPx) }
-    var isDismissing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        offsetY.animateTo(
-            targetValue = 0f,
-            animationSpec = tween(durationMillis = 320),
-        )
-    }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val animateDismissAndClose: () -> Unit = {
-        if (!isDismissing) {
-            isDismissing = true
-            scope.launch {
-                offsetY.animateTo(
-                    targetValue = screenHeightPx,
-                    animationSpec = tween(durationMillis = 240),
-                )
-                onCancelClick()
-            }
+        scope.launch {
+            sheetState.hide()
+            onCancelClick()
         }
     }
 
@@ -202,102 +185,44 @@ fun EventEditorScreen(
     val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy") }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("h:mm a") }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                MaterialTheme.colorScheme.scrim.copy(
-                    alpha = (0.32f * (1f - (offsetY.value / screenHeightPx).coerceIn(0f, 1f))),
-                ),
-            ),
+    ModalBottomSheet(
+        onDismissRequest = onCancelClick,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .offset { IntOffset(0, offsetY.value.roundToInt().coerceAtLeast(0)) }
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-            topBar = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
-                        .pointerInput(screenHeightPx) {
-                            detectVerticalDragGestures(
-                                onDragEnd = {
-                                    if (offsetY.value >= dismissThresholdPx) {
-                                        animateDismissAndClose()
-                                    } else {
-                                        scope.launch {
-                                            offsetY.animateTo(
-                                                targetValue = 0f,
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                    stiffness = Spring.StiffnessMedium,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                },
-                                onDragCancel = {
-                                    scope.launch {
-                                        offsetY.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                                        )
-                                    }
-                                },
-                                onVerticalDrag = { change, dragAmount ->
-                                    val next = (offsetY.value + dragAmount).coerceAtLeast(0f)
-                                    if (next > 0f || dragAmount > 0f) {
-                                        change.consume()
-                                        scope.launch { offsetY.snapTo(next) }
-                                    }
-                                },
-                            )
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(40.dp)
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                            .semantics { contentDescription = "Swipe down to close" },
-                    )
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = if (uiState.isEditMode) "Edit event" else "New event",
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = animateDismissAndClose) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Cancel",
-                                )
-                            }
-                        },
-                        actions = {
-                            Button(
-                                onClick = { onSaveClick(null) },
-                                enabled = !uiState.isSaving && !uiState.isLoading,
-                                modifier = Modifier.padding(end = spacing.sm),
-                            ) {
-                                Text(if (uiState.isSaving) "Saving…" else "Save")
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                        ),
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Sheet header matching Theme / Time Format / Week Starts On feel
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(onClick = animateDismissAndClose) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Cancel",
                     )
                 }
-            },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) { innerPadding ->
+                Text(
+                    text = if (uiState.isEditMode) "Edit event" else "New event",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Button(
+                    onClick = { onSaveClick(null) },
+                    enabled = !uiState.isSaving && !uiState.isLoading,
+                    modifier = Modifier.padding(end = spacing.xs),
+                ) {
+                    Text(if (uiState.isSaving) "Saving…" else "Save")
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            val innerPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+            run {
         if (uiState.isLoading) {
             WizhyLoadingState(modifier = Modifier.padding(innerPadding))
         } else {
@@ -774,6 +699,7 @@ fun EventEditorScreen(
                 Spacer(modifier = Modifier.height(spacing.lg))
             }
         }
+    }
     }
     }
 

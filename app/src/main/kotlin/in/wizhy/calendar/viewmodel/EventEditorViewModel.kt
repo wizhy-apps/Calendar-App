@@ -193,7 +193,14 @@ class EventEditorViewModel(
     }
 
     fun onStartDateSelected(date: LocalDate) {
-        _uiState.update { it.copy(startDate = date, timingError = null) }
+        _uiState.update { state ->
+            val updatedEndDate = if (state.endDate.isBefore(date) || state.endDate == state.startDate) {
+                date
+            } else {
+                state.endDate
+            }
+            state.copy(startDate = date, endDate = updatedEndDate, timingError = null)
+        }
     }
 
     fun onEndDateSelected(date: LocalDate) {

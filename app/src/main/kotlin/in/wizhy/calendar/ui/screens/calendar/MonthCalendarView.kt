@@ -1,15 +1,7 @@
 package `in`.wizhy.calendar.ui.screens.calendar
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -48,11 +42,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,11 +63,18 @@ import java.time.Month
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+private const val MONTH_PAGER_BASE_PAGE = 1200
+private const val MONTH_PAGER_PAGE_COUNT = 2401
 
 /**
- * Interactive month calendar grid with weekday headers, month navigation,
- * today/selected highlights, event indicator dots, and selected-day event list.
+ * Interactive month calendar grid with silky-smooth horizontal paging,
+ * weekday headers, month navigation, today/selected highlights, event indicator dots,
+ * and selected-day event list.
  */
 @Composable
 fun MonthCalendarView(
@@ -89,85 +89,94 @@ fun MonthCalendarView(
     modifier: Modifier = Modifier,
     onEventClick: (Long) -> Unit = {},
     onMonthTitleClick: (() -> Unit)? = null,
+    onMonthSelected: ((YearMonth) -> Unit)? = null,
     today: LocalDate = LocalDate.now(),
 ) {
     val spacing = LocalWizhySpacing.current
-    val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
     val weekdayHeaders = remember(firstDayOfWeek) {
         MonthGridCalculator.weekdayHeaders(firstDayOfWeek)
     }
     val selectedDayEvents = eventsByDate[selectedDate].orEmpty()
 
+    // Anchor pager around initial month so swiping has full 1:1 physics and zero friction
+    val anchorMonth = remember { displayedMonth }
+    val pagerState = rememberPagerState(
+        initialPage = MONTH_PAGER_BASE_PAGE,
+        pageCount = { MONTH_PAGER_PAGE_COUNT },
+    )
+
+    // Sync user swipe → ViewModel displayedMonth
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                val swipedMonth = anchorMonth.plusMonths((page - MONTH_PAGER_BASE_PAGE).toLong())
+                if (swipedMonth != displayedMonth) {
+                    if (onMonthSelected != null) {
+                        onMonthSelected(swipedMonth)
+                    } else if (swipedMonth.isAfter(displayedMonth)) {
+                        onNextMonth()
+                    } else {
+                        onPreviousMonth()
+                    }
+                }
+            }
+    }
+
+    // Sync external month change (Today, <, >, Month/Year picker) → pager position
+    LaunchedEffect(displayedMonth) {
+        val targetPage = (MONTH_PAGER_BASE_PAGE + ChronoUnit.MONTHS.between(anchorMonth, displayedMonth).toInt())
+            .coerceIn(0, MONTH_PAGER_PAGE_COUNT - 1)
+        if (pagerState.currentPage != targetPage) {
+            if (abs(pagerState.currentPage - targetPage) <= 3) {
+                pagerState.animateScrollToPage(targetPage)
+            } else {
+                pagerState.scrollToPage(targetPage)
+            }
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
-        Column(
+        MonthHeaderBar(
+            displayedMonth = displayedMonth,
+            onPreviousMonth = onPreviousMonth,
+            onNextMonth = onNextMonth,
+            onTitleClick = onMonthTitleClick,
+        )
+
+        WeekdayHeaderRow(
+            weekdayHeaders = weekdayHeaders,
             modifier = Modifier
                 .fillMaxWidth()
-                .pointerInput(displayedMonth) {
-                    var totalDrag = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { totalDrag = 0f },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            totalDrag += dragAmount
-                        },
-                        onDragEnd = {
-                            when {
-                                totalDrag <= -swipeThresholdPx -> onNextMonth()
-                                totalDrag >= swipeThresholdPx -> onPreviousMonth()
-                            }
-                            totalDrag = 0f
-                        },
-                        onDragCancel = { totalDrag = 0f },
-                    )
-                },
-        ) {
-            MonthHeaderBar(
-                displayedMonth = displayedMonth,
-                onPreviousMonth = onPreviousMonth,
-                onNextMonth = onNextMonth,
-                onTitleClick = onMonthTitleClick,
-            )
+                .padding(horizontal = spacing.sm),
+        )
 
-            WeekdayHeaderRow(
-                weekdayHeaders = weekdayHeaders,
+        Spacer(modifier = Modifier.height(spacing.xs))
+
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            modifier = Modifier.fillMaxWidth(),
+        ) { page ->
+            val month = remember(page, anchorMonth) {
+                anchorMonth.plusMonths((page - MONTH_PAGER_BASE_PAGE).toLong())
+            }
+            val cells = remember(month, firstDayOfWeek, today) {
+                MonthGridCalculator.buildMonthGrid(
+                    yearMonth = month,
+                    firstDayOfWeek = firstDayOfWeek,
+                    today = today,
+                )
+            }
+            MonthGrid(
+                cells = cells,
+                selectedDate = selectedDate,
+                eventsByDate = eventsByDate,
+                onDateSelected = onDateSelected,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = spacing.sm),
             )
-
-            Spacer(modifier = Modifier.height(spacing.xs))
-
-            AnimatedContent(
-                targetState = displayedMonth,
-                transitionSpec = {
-                    val forward = targetState.isAfter(initialState)
-                    val slideIn = slideInHorizontally(animationSpec = tween(250)) { width ->
-                        if (forward) width / 3 else -width / 3
-                    } + fadeIn(animationSpec = tween(250))
-                    val slideOut = slideOutHorizontally(animationSpec = tween(250)) { width ->
-                        if (forward) -width / 3 else width / 3
-                    } + fadeOut(animationSpec = tween(200))
-                    slideIn togetherWith slideOut
-                },
-                label = "month_grid_transition",
-            ) { month ->
-                val cells = remember(month, firstDayOfWeek, today) {
-                    MonthGridCalculator.buildMonthGrid(
-                        yearMonth = month,
-                        firstDayOfWeek = firstDayOfWeek,
-                        today = today,
-                    )
-                }
-                MonthGrid(
-                    cells = cells,
-                    selectedDate = selectedDate,
-                    eventsByDate = eventsByDate,
-                    onDateSelected = onDateSelected,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = spacing.sm),
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(spacing.sm))

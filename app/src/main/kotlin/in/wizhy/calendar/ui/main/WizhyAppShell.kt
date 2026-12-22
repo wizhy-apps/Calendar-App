@@ -197,6 +197,7 @@ fun WizhyAppShell(
                             onNavigate(EventCreateRoute(initialDateIso = uiState.selectedDate.toString()))
                         },
                         onMonthTitleClick = { showMonthYearPicker = true },
+                        onMonthSelected = onMonthSelected,
                         modifier = contentModifier,
                     )
 
