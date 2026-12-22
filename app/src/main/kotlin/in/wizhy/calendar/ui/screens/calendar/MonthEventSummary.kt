@@ -11,4 +11,6 @@ data class MonthEventSummary(
     val timeLabel: String,
     val color: EventColor,
     val isAllDay: Boolean = false,
+    val calendarName: String = "EVENT",
+    val location: String? = null,
 )

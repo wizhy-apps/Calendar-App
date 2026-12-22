@@ -4,6 +4,16 @@
 
 ---
 
+## [1.2.0] — 2026-12-23 — Reference UI Redesign (Dark Pull-Up Sheet & Center Coral Nav Bar)
+
+### Added & Redesigned
+- **Collapsible Month ↔ Week Strip with Dark Midnight-Navy Sheet:** Redesigned `MonthCalendarView` with soft sky-blue canvas, elevated white rounded selected-day card with coral date highlight, smooth swipe/tap collapse into a compact 7-day week strip, and a dark midnight-navy rounded header band wrapping a white rounded events sheet.
+- **Color-Coded Pill Event Rows & Upcoming Feed:** Updated `MonthEventSummary` with `calendarName` and `location` so events render uppercase color pill badges, title, time range, vertical divider, and location, followed by an **Upcoming Events** section right inside the scrollable sheet.
+- **Custom Bottom Navigation Bar:** Redesigned `WizhyBottomNavigationBar` with 4 minimal icon tabs, coral active indicator bar, and a centered coral-orange `+` pill button for creating events.
+- **Top Bar Refresh:** Styled the Search action as a soft elevated circular button matching the reference layout.
+
+---
+
 ## [1.1.0] — 2026-12-22 — Month Swipe, Picker, Animated Editor, Past Validation & World Holiday Calendars
 
 ### Added & Improved

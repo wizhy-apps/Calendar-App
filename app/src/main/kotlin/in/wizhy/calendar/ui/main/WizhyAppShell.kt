@@ -1,28 +1,38 @@
 package `in`.wizhy.calendar.ui.main
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +40,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import `in`.wizhy.calendar.DeviceCalendarRoute
 import `in`.wizhy.calendar.EventCreateRoute
@@ -150,29 +165,14 @@ fun WizhyAppShell(
                         WizhyBottomNavigationBar(
                             selectedTab = uiState.selectedTab,
                             onTabSelected = onTabSelected,
+                            onCreateEventClick = {
+                                onNavigate(EventCreateRoute(initialDateIso = uiState.selectedDate.toString()))
+                            },
                         )
                     }
                 },
                 floatingActionButton = {
-                    if (uiState.selectedTab == BottomNavTab.CALENDAR ||
-                        uiState.selectedTab == BottomNavTab.AGENDA
-                    ) {
-                        ExtendedFloatingActionButton(
-                            onClick = {
-                                onNavigate(EventCreateRoute(initialDateIso = uiState.selectedDate.toString()))
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                )
-                            },
-                            text = { Text("New event") },
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shape = MaterialTheme.shapes.extraLarge,
-                        )
-                    }
+                    // Centered coral '+' pill lives inside the bottom bar on compact screens
                 },
             ) { innerPadding ->
                 val contentModifier = Modifier.padding(innerPadding)
@@ -250,41 +250,109 @@ fun WizhyAppShell(
     }
 }
 
+private val CoralAccent = Color(0xFFFF7A5C)
+
 @Composable
 private fun WizhyBottomNavigationBar(
     selectedTab: BottomNavTab,
     onTabSelected: (BottomNavTab) -> Unit,
+    onCreateEventClick: () -> Unit,
 ) {
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
     ) {
-        BottomNavTab.entries.forEach { tab ->
-            val selected = selectedTab == tab
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onTabSelected(tab) },
-                icon = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(68.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Left two tabs: Calendar, Agenda
+            BottomNavIconItem(
+                tab = BottomNavTab.CALENDAR,
+                selected = selectedTab == BottomNavTab.CALENDAR,
+                onClick = { onTabSelected(BottomNavTab.CALENDAR) },
+                modifier = Modifier.weight(1f),
+            )
+            BottomNavIconItem(
+                tab = BottomNavTab.AGENDA,
+                selected = selectedTab == BottomNavTab.AGENDA,
+                onClick = { onTabSelected(BottomNavTab.AGENDA) },
+                modifier = Modifier.weight(1f),
+            )
+
+            // Center coral '+' pill button
+            Surface(
+                onClick = onCreateEventClick,
+                shape = RoundedCornerShape(18.dp),
+                color = CoralAccent,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .width(68.dp)
+                    .height(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label,
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "New event",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp),
                     )
-                },
-                label = {
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
+                }
+            }
+
+            // Right two tabs: Calendars, Settings
+            BottomNavIconItem(
+                tab = BottomNavTab.CALENDARS,
+                selected = selectedTab == BottomNavTab.CALENDARS,
+                onClick = { onTabSelected(BottomNavTab.CALENDARS) },
+                modifier = Modifier.weight(1f),
+            )
+            BottomNavIconItem(
+                tab = BottomNavTab.SETTINGS,
+                selected = selectedTab == BottomNavTab.SETTINGS,
+                onClick = { onTabSelected(BottomNavTab.SETTINGS) },
+                modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+@Composable
+private fun BottomNavIconItem(
+    tab: BottomNavTab,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .height(52.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Tab, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+            contentDescription = tab.label,
+            tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .width(if (selected) 10.dp else 0.dp)
+                .height(3.dp)
+                .clip(CircleShape)
+                .background(if (selected) CoralAccent else Color.Transparent),
+        )
     }
 }
 

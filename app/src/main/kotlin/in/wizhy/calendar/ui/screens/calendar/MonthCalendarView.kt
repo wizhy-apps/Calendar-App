@@ -1,10 +1,19 @@
 package `in`.wizhy.calendar.ui.screens.calendar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -21,10 +30,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,6 +57,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import `in`.wizhy.calendar.domain.calendar.MonthDayCell
 import `in`.wizhy.calendar.domain.calendar.MonthGridCalculator
 import `in`.wizhy.calendar.ui.theme.LocalIsDarkTheme
@@ -70,11 +85,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val MONTH_PAGER_BASE_PAGE = 1200
 private const val MONTH_PAGER_PAGE_COUNT = 2401
+private val CoralHighlight = Color(0xFFFF7A5C)
+private val MidnightHeaderTop = Color(0xFF0A0E26)
+private val MidnightHeaderBottom = Color(0xFF040614)
+private val SoftSkyCalendarBg = Color(0xFFF3F7FD)
 
 /**
  * Interactive month calendar grid with silky-smooth horizontal paging,
- * weekday headers, month navigation, today/selected highlights, event indicator dots,
- * and selected-day event list.
+ * collapsible Month ↔ Week strip header, dark midnight-navy rounded events sheet,
+ * color-pill event rows, and upcoming events feed.
  */
 @Composable
 fun MonthCalendarView(
@@ -93,10 +112,21 @@ fun MonthCalendarView(
     today: LocalDate = LocalDate.now(),
 ) {
     val spacing = LocalWizhySpacing.current
+    val isDark = LocalIsDarkTheme.current
     val weekdayHeaders = remember(firstDayOfWeek) {
         MonthGridCalculator.weekdayHeaders(firstDayOfWeek)
     }
     val selectedDayEvents = eventsByDate[selectedDate].orEmpty()
+    val upcomingEntries = remember(eventsByDate, selectedDate) {
+        eventsByDate.entries
+            .filter { (date, list) -> date.isAfter(selectedDate) && list.isNotEmpty() }
+            .sortedBy { it.key }
+            .flatMap { (date, list) -> list.map { date to it } }
+            .take(15)
+    }
+
+    // Collapsible state: false = full Month grid, true = compact 7-day Week strip
+    var isSheetExpanded by remember { mutableStateOf(false) }
 
     // Anchor pager around initial month so swiping has full 1:1 physics and zero friction
     val anchorMonth = remember { displayedMonth }
@@ -136,7 +166,13 @@ fun MonthCalendarView(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    val calendarBgColor = if (isDark) MaterialTheme.colorScheme.background else SoftSkyCalendarBg
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(calendarBgColor),
+    ) {
         MonthHeaderBar(
             displayedMonth = displayedMonth,
             onPreviousMonth = onPreviousMonth,
@@ -144,53 +180,156 @@ fun MonthCalendarView(
             onTitleClick = onMonthTitleClick,
         )
 
-        WeekdayHeaderRow(
-            weekdayHeaders = weekdayHeaders,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.sm),
-        )
-
-        Spacer(modifier = Modifier.height(spacing.xs))
-
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            modifier = Modifier.fillMaxWidth(),
-        ) { page ->
-            val month = remember(page, anchorMonth) {
-                anchorMonth.plusMonths((page - MONTH_PAGER_BASE_PAGE).toLong())
-            }
-            val cells = remember(month, firstDayOfWeek, today) {
-                MonthGridCalculator.buildMonthGrid(
-                    yearMonth = month,
+        AnimatedContent(
+            targetState = isSheetExpanded,
+            transitionSpec = {
+                (fadeIn(tween(220)) + expandVertically(tween(260))) togetherWith
+                    (fadeOut(tween(180)) + shrinkVertically(tween(240)))
+            },
+            label = "month_week_collapse",
+        ) { expanded ->
+            if (expanded) {
+                // Compact 7-day Week Strip (matches right mockup)
+                CompactWeekStrip(
+                    selectedDate = selectedDate,
                     firstDayOfWeek = firstDayOfWeek,
+                    eventsByDate = eventsByDate,
                     today = today,
+                    onDateSelected = onDateSelected,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.sm, vertical = spacing.xs),
                 )
+            } else {
+                // Full Month Pager (matches left mockup)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    WeekdayHeaderRow(
+                        weekdayHeaders = weekdayHeaders,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.sm),
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    HorizontalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = 1,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { page ->
+                        val month = remember(page, anchorMonth) {
+                            anchorMonth.plusMonths((page - MONTH_PAGER_BASE_PAGE).toLong())
+                        }
+                        val cells = remember(month, firstDayOfWeek, today) {
+                            MonthGridCalculator.buildMonthGrid(
+                                yearMonth = month,
+                                firstDayOfWeek = firstDayOfWeek,
+                                today = today,
+                            )
+                        }
+                        MonthGrid(
+                            cells = cells,
+                            selectedDate = selectedDate,
+                            eventsByDate = eventsByDate,
+                            onDateSelected = onDateSelected,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.sm),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(spacing.sm))
+                }
             }
-            MonthGrid(
-                cells = cells,
-                selectedDate = selectedDate,
-                eventsByDate = eventsByDate,
-                onDateSelected = onDateSelected,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.sm),
-            )
         }
 
-        Spacer(modifier = Modifier.height(spacing.sm))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-        SelectedDayEventsSection(
+        // Pull-up Midnight Navy + White Rounded Events Sheet
+        SelectedDayEventsSheet(
             selectedDate = selectedDate,
             events = selectedDayEvents,
+            upcomingEntries = upcomingEntries,
+            isExpanded = isSheetExpanded,
+            onToggleExpand = { isSheetExpanded = !isSheetExpanded },
+            onExpand = { isSheetExpanded = true },
+            onCollapse = { isSheetExpanded = false },
             onEventClick = onEventClick,
             onCreateEventClick = onCreateEventClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
         )
+    }
+}
+
+@Composable
+private fun CompactWeekStrip(
+    selectedDate: LocalDate,
+    firstDayOfWeek: DayOfWeek,
+    eventsByDate: Map<LocalDate, List<MonthEventSummary>>,
+    today: LocalDate,
+    onDateSelected: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val locale = Locale.getDefault()
+    val weekDates = remember(selectedDate, firstDayOfWeek) {
+        val diff = ((selectedDate.dayOfWeek.value - firstDayOfWeek.value) + 7) % 7
+        val start = selectedDate.minusDays(diff.toLong())
+        List(7) { start.plusDays(it.toLong()) }
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        weekDates.forEach { date ->
+            val isSelected = date == selectedDate
+            val isToday = date == today
+            val events = eventsByDate[date].orEmpty()
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                shadowElevation = if (isSelected) 3.dp else 0.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button) { onDateSelected(date) },
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                        color = when {
+                            isSelected -> CoralHighlight
+                            isToday -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onBackground
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.height(5.dp),
+                    ) {
+                        events.take(4).forEach { event ->
+                            Box(
+                                modifier = Modifier
+                                    .size(4.5.dp)
+                                    .clip(CircleShape)
+                                    .background(event.color.accentColor(isDark)),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -476,67 +615,69 @@ private fun MonthDayCellView(
         }
     }
 
-    val badgeColor = when {
-        isSelected -> MaterialTheme.colorScheme.primary
-        cell.isToday -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.background.copy(alpha = 0f)
-    }
-
     val textColor = when {
-        isSelected -> MaterialTheme.colorScheme.onPrimary
-        cell.isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+        isSelected -> CoralHighlight
+        cell.isToday -> MaterialTheme.colorScheme.primary
         cell.isCurrentMonth -> MaterialTheme.colorScheme.onBackground
         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     }
 
-    Column(
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = when {
+            isSelected -> MaterialTheme.colorScheme.surface
+            cell.isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        shadowElevation = if (isSelected) 3.dp else 0.dp,
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
-            .clip(MaterialTheme.shapes.small)
+            .padding(horizontal = 2.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = dateDescription }
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top,
+            .semantics { contentDescription = dateDescription },
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(badgeColor),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier.padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top,
         ) {
             Text(
                 text = cell.date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (isSelected || cell.isToday) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (isSelected || cell.isToday) FontWeight.Bold else FontWeight.Medium,
                 color = textColor,
             )
-        }
 
-        Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.height(6.dp),
-        ) {
-            events.take(3).forEach { event ->
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(event.color.accentColor(isDark)),
-                )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(5.dp),
+            ) {
+                events.take(4).forEach { event ->
+                    Box(
+                        modifier = Modifier
+                            .size(4.5.dp)
+                            .clip(CircleShape)
+                            .background(event.color.accentColor(isDark)),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SelectedDayEventsSection(
+private fun SelectedDayEventsSheet(
     selectedDate: LocalDate,
     events: List<MonthEventSummary>,
+    upcomingEntries: List<Pair<LocalDate, MonthEventSummary>>,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onExpand: () -> Unit,
+    onCollapse: () -> Unit,
     onEventClick: (Long) -> Unit,
     onCreateEventClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -544,93 +685,228 @@ private fun SelectedDayEventsSection(
     val spacing = LocalWizhySpacing.current
     val isDark = LocalIsDarkTheme.current
     val dateLabel = remember(selectedDate) {
-        selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+        selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy"))
     }
+    val upcomingDateFormatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM") }
 
+    // Outer dark midnight-navy rounded card
     Column(
-        modifier = modifier.padding(horizontal = spacing.screen, vertical = spacing.sm),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(MidnightHeaderTop, MidnightHeaderBottom),
+                ),
+            ),
     ) {
+        // Dark header band — tap or swipe up/down to expand/collapse month grid
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggleExpand)
+                .pointerInput(isExpanded) {
+                    var totalDrag = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onVerticalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                        onDragEnd = {
+                            if (totalDrag < -40f) onExpand()
+                            else if (totalDrag > 40f) onCollapse()
+                            totalDrag = 0f
+                        },
+                    )
+                }
+                .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = dateLabel,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = if (events.isEmpty()) "No events" else "${events.size} event${if (events.size == 1) "" else "s"}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(CoralHighlight),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                )
+            }
+            Icon(
+                imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
+                contentDescription = if (isExpanded) "Show full month" else "Expand events",
+                tint = Color.White.copy(alpha = 0.72f),
+                modifier = Modifier.size(22.dp),
             )
         }
 
-        Spacer(modifier = Modifier.height(spacing.sm))
-
-        if (events.isEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Nothing scheduled for this day.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onCreateEventClick) {
-                    Text("New event")
-                }
-            }
-        } else {
+        // Inner white rounded sheet containing event pill rows & upcoming events
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                items(events, key = { it.id }) { event ->
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = event.color.chipColor(isDark),
-                        ),
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onEventClick(event.id) },
-                    ) {
+                if (events.isEmpty()) {
+                    item(key = "empty_selected_day") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = spacing.md, vertical = spacing.sm),
+                                .padding(vertical = spacing.md),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(4.dp)
-                                    .height(28.dp)
-                                    .clip(MaterialTheme.shapes.extraSmall)
-                                    .background(event.color.accentColor(isDark)),
+                            Text(
+                                text = "No events scheduled for this day.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Spacer(modifier = Modifier.width(spacing.md))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = event.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = event.color.accentColor(isDark),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = if (event.isAllDay) "All day" else event.timeLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = event.color.accentColor(isDark).copy(alpha = 0.85f),
-                                )
+                            TextButton(onClick = onCreateEventClick) {
+                                Text("Add", color = CoralHighlight, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
+                } else {
+                    items(events, key = { "day_${selectedDate}_${it.id}" }) { event ->
+                        ReferenceEventRow(
+                            event = event,
+                            isDark = isDark,
+                            onClick = { onEventClick(event.id) },
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                    }
                 }
+
+                if (upcomingEntries.isNotEmpty()) {
+                    item(key = "upcoming_header") {
+                        Text(
+                            text = "UPCOMING EVENTS",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                        )
+                    }
+                    items(
+                        items = upcomingEntries,
+                        key = { (date, event) -> "up_${date}_${event.id}" },
+                    ) { (date, event) ->
+                        ReferenceEventRow(
+                            event = event,
+                            isDark = isDark,
+                            dateBadgePrefix = date.format(upcomingDateFormatter),
+                            onClick = { onEventClick(event.id) },
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                    }
+                }
+
+                item(key = "sheet_bottom_spacer") {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReferenceEventRow(
+    event: MonthEventSummary,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    dateBadgePrefix: String? = null,
+) {
+    val pillColor = event.color.accentColor(isDark)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 2.dp),
+    ) {
+        // Uppercase color-coded pill badge (matches reference "THERESA", "YOU", "RUTH", etc.)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = pillColor,
+            ) {
+                Text(
+                    text = event.calendarName.take(18),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDark) Color(0xFF0F0F14) else Color.White,
+                    letterSpacing = 0.5.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
+            if (dateBadgePrefix != null) {
+                Text(
+                    text = dateBadgePrefix,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Main event row: Title | Time | Location
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = event.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1.2f),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (event.isAllDay) "All day" else event.timeLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            if (!event.location.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .width(1.dp)
+                        .height(14.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+                Text(
+                    text = event.location,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.75f),
+                )
             }
         }
     }

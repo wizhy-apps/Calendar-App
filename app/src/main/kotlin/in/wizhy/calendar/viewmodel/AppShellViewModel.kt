@@ -406,6 +406,8 @@ class AppShellViewModel(
                 if (calendar != null && !calendar.isVisible) continue
 
                 val color = event.colorOverride ?: calendar?.color ?: EventColor.BLUE
+                val calLabel = (calendar?.name ?: "EVENT").uppercase()
+                val loc = event.location?.takeIf { it.isNotBlank() }
                 when (val timing = event.timing) {
                     is EventTiming.AllDay -> {
                         val summary = MonthEventSummary(
@@ -414,6 +416,8 @@ class AppShellViewModel(
                             timeLabel = "All day",
                             color = color,
                             isAllDay = true,
+                            calendarName = calLabel,
+                            location = loc,
                         )
                         var current = timing.startDate
                         while (!current.isAfter(timing.endDate)) {
@@ -434,6 +438,8 @@ class AppShellViewModel(
                             timeLabel = timeLabel,
                             color = color,
                             isAllDay = false,
+                            calendarName = calLabel,
+                            location = loc,
                         )
                         var current = startDate
                         while (!current.isAfter(endDate)) {
