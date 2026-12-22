@@ -91,14 +91,6 @@ fun CalendarShellScreen(
         modifier = modifier
             .fillMaxSize(),
     ) {
-        CalendarViewSegmentedSelector(
-            viewMode = viewMode,
-            onViewModeChange = onViewModeChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.screen, vertical = spacing.xs),
-        )
-
         Crossfade(
             targetState = viewMode,
             animationSpec = tween(durationMillis = 250),

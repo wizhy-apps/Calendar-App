@@ -36,6 +36,10 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -173,13 +177,6 @@ fun MonthCalendarView(
             .fillMaxSize()
             .background(calendarBgColor),
     ) {
-        MonthHeaderBar(
-            displayedMonth = displayedMonth,
-            onPreviousMonth = onPreviousMonth,
-            onNextMonth = onNextMonth,
-            onTitleClick = onMonthTitleClick,
-        )
-
         AnimatedContent(
             targetState = isSheetExpanded,
             transitionSpec = {
@@ -745,14 +742,44 @@ private fun SelectedDayEventsSheet(
         }
 
         // Inner white rounded sheet containing event pill rows & upcoming events
+        val listState = rememberLazyListState()
+        val sheetNestedScroll = remember(isExpanded) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    // When collapsed and user scrolls UP inside the events list, expand the entire dark+white sheet first
+                    if (!isExpanded && available.y < -12f) {
+                        onExpand()
+                        return Offset(0f, available.y)
+                    }
+                    return Offset.Zero
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    // When expanded, at the top of the list, and user scrolls DOWN, collapse back to full Month grid
+                    val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                    if (isExpanded && atTop && available.y > 18f) {
+                        onCollapse()
+                        return Offset(0f, available.y)
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .nestedScroll(sheetNestedScroll),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = MaterialTheme.colorScheme.surface,
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -851,11 +878,13 @@ private fun ReferenceEventRow(
                 color = pillColor,
             ) {
                 Text(
-                    text = event.calendarName.take(18),
+                    text = event.calendarName,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (isDark) Color(0xFF0F0F14) else Color.White,
-                    letterSpacing = 0.5.sp,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }

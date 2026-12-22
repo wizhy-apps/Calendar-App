@@ -3,6 +3,9 @@ package `in`.wizhy.calendar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -78,6 +81,7 @@ fun MainNavigation(
                     factory = CalendarsViewModel.Factory(calendarRepository, eventRepository),
                 )
                 val calendarsState by calendarsVm.uiState.collectAsStateWithLifecycle()
+                var createSheetDateIso by remember { mutableStateOf<String?>(null) }
 
                 WizhyAppShell(
                     uiState = uiState,
@@ -104,19 +108,68 @@ fun MainNavigation(
                     onDeleteCalendar = calendarsVm::deleteCalendar,
                     onClearCalendarError = calendarsVm::clearError,
                     onNavigate = { route ->
-                        if (route is NavKey) {
-                            val enriched = when (route) {
-                                is EventDetailRoute -> if (route.occurrenceDateIso == null) {
-                                    route.copy(occurrenceDateIso = uiState.selectedDate.toString())
-                                } else {
-                                    route
-                                }
-                                else -> route
+                        when (route) {
+                            is EventCreateRoute -> {
+                                createSheetDateIso = route.initialDateIso ?: uiState.selectedDate.toString()
                             }
-                            backStack.add(enriched)
+                            is NavKey -> {
+                                val enriched = when (route) {
+                                    is EventDetailRoute -> if (route.occurrenceDateIso == null) {
+                                        route.copy(occurrenceDateIso = uiState.selectedDate.toString())
+                                    } else {
+                                        route
+                                    }
+                                    else -> route
+                                }
+                                backStack.add(enriched)
+                            }
                         }
                     },
                 )
+
+                val activeCreateDateIso = createSheetDateIso
+                if (activeCreateDateIso != null) {
+                    val initialDate = LocalDate.parse(activeCreateDateIso)
+                    val editorVm: EventEditorViewModel = viewModel(
+                        key = "overlay_create_$activeCreateDateIso",
+                        factory = EventEditorViewModel.Factory(
+                            eventRepository = eventRepository,
+                            calendarRepository = calendarRepository,
+                            reminderScheduler = reminderScheduler,
+                            editingEventId = null,
+                            initialDate = initialDate,
+                        ),
+                    )
+                    val editorState by editorVm.uiState.collectAsStateWithLifecycle()
+                    EventEditorScreen(
+                        uiState = editorState,
+                        onTitleChange = editorVm::onTitleChange,
+                        onDescriptionChange = editorVm::onDescriptionChange,
+                        onLocationChange = editorVm::onLocationChange,
+                        onAllDayChange = editorVm::onAllDayChange,
+                        onStartDateSelected = editorVm::onStartDateSelected,
+                        onEndDateSelected = editorVm::onEndDateSelected,
+                        onStartTimeSelected = editorVm::onStartTimeSelected,
+                        onEndTimeSelected = editorVm::onEndTimeSelected,
+                        onCalendarSelected = editorVm::onCalendarSelected,
+                        onColorSelected = editorVm::onColorSelected,
+                        onToggleReminder = editorVm::onToggleReminder,
+                        onClearReminders = editorVm::onClearReminders,
+                        onRecurrenceFrequencyChange = editorVm::onRecurrenceFrequencyChange,
+                        onRecurrenceIntervalChange = editorVm::onRecurrenceIntervalChange,
+                        onToggleRecurrenceDay = editorVm::onToggleRecurrenceDay,
+                        onRecurrenceEndTypeChange = editorVm::onRecurrenceEndTypeChange,
+                        onRecurrenceUntilDateSelected = editorVm::onRecurrenceUntilDateSelected,
+                        onRecurrenceCountChange = editorVm::onRecurrenceCountChange,
+                        onDismissRecurringEditScopeDialog = editorVm::dismissRecurringEditScopeDialog,
+                        onSaveClick = editorVm::saveEvent,
+                        onCancelClick = { createSheetDateIso = null },
+                        onEventSaved = { savedId ->
+                            createSheetDateIso = null
+                            backStack.add(EventDetailRoute(savedId, activeCreateDateIso))
+                        },
+                    )
+                }
             }
             entry<SearchRoute> {
                 val searchVm: SearchViewModel = viewModel(
