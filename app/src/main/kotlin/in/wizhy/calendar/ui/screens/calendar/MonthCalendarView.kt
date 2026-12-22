@@ -32,17 +32,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +62,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -84,7 +80,6 @@ import `in`.wizhy.calendar.ui.theme.LocalIsDarkTheme
 import `in`.wizhy.calendar.ui.theme.LocalWizhySpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.Month
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -99,6 +94,9 @@ private val CoralHighlight = Color(0xFFFF7A5C)
 private val MidnightHeaderTop = Color(0xFF0A0E26)
 private val MidnightHeaderBottom = Color(0xFF040614)
 private val SoftSkyCalendarBg = Color(0xFFF3F7FD)
+private val FULL_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
+private val UPCOMING_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM")
+private val DayCellShape = RoundedCornerShape(12.dp)
 
 /**
  * Interactive month calendar grid with silky-smooth horizontal paging,
@@ -117,7 +115,6 @@ fun MonthCalendarView(
     onCreateEventClick: () -> Unit,
     modifier: Modifier = Modifier,
     onEventClick: (Long) -> Unit = {},
-    onMonthTitleClick: (() -> Unit)? = null,
     onMonthSelected: ((YearMonth) -> Unit)? = null,
     today: LocalDate = LocalDate.now(),
 ) {
@@ -336,68 +333,6 @@ private fun CompactWeekStrip(
     }
 }
 
-@Composable
-private fun MonthHeaderBar(
-    displayedMonth: YearMonth,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onTitleClick: (() -> Unit)? = null,
-) {
-    val spacing = LocalWizhySpacing.current
-    val monthLabel = remember(displayedMonth) {
-        displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.sm, vertical = spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        IconButton(onClick = onPreviousMonth) {
-            Icon(
-                imageVector = Icons.Rounded.ChevronLeft,
-                contentDescription = "Previous month",
-            )
-        }
-        Row(
-            modifier = Modifier
-                .clip(MaterialTheme.shapes.small)
-                .then(
-                    if (onTitleClick != null) {
-                        Modifier.clickable(role = Role.Button, onClick = onTitleClick)
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(horizontal = spacing.sm, vertical = spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = monthLabel,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (onTitleClick != null) {
-                Spacer(modifier = Modifier.width(2.dp))
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Choose month and year",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-        IconButton(onClick = onNextMonth) {
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = "Next month",
-            )
-        }
-    }
-}
-
 /**
  * Standard Material 3 DatePickerDialog allowing the user to pick any year,
  * browse months, and jump directly to a specific date (or back to Today).
@@ -512,7 +447,7 @@ private fun MonthDayCellView(
     val isDark = LocalIsDarkTheme.current
     val dateDescription = remember(cell, isSelected, events.size) {
         buildString {
-            append(cell.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")))
+            append(cell.date.format(FULL_DATE_FORMATTER))
             if (cell.isToday) append(", Today")
             if (isSelected) append(", Selected")
             if (events.isNotEmpty()) append(", ${events.size} events")
@@ -526,18 +461,20 @@ private fun MonthDayCellView(
         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     }
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = when {
-            isSelected -> MaterialTheme.colorScheme.surface
-            cell.isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-            else -> Color.Transparent
-        },
-        shadowElevation = if (isSelected) 3.dp else 0.dp,
+    val cellBgColor = when {
+        isSelected -> MaterialTheme.colorScheme.surface
+        cell.isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        else -> Color.Transparent
+    }
+
+    Box(
+        contentAlignment = Alignment.TopCenter,
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 2.dp, vertical = 1.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .then(if (isSelected) Modifier.shadow(elevation = 3.dp, shape = DayCellShape) else Modifier)
+            .clip(DayCellShape)
+            .background(cellBgColor)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = dateDescription },
     ) {
@@ -589,9 +526,8 @@ private fun SelectedDayEventsSheet(
     val spacing = LocalWizhySpacing.current
     val isDark = LocalIsDarkTheme.current
     val dateLabel = remember(selectedDate) {
-        selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy"))
+        selectedDate.format(FULL_DATE_FORMATTER)
     }
-    val upcomingDateFormatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM") }
 
     // Outer dark midnight-navy rounded card
     Column(
@@ -742,7 +678,7 @@ private fun SelectedDayEventsSheet(
                         ReferenceEventRow(
                             event = event,
                             isDark = isDark,
-                            dateBadgePrefix = date.format(upcomingDateFormatter),
+                            dateBadgePrefix = date.format(UPCOMING_DATE_FORMATTER),
                             onClick = { onEventClick(event.id) },
                         )
                         HorizontalDivider(

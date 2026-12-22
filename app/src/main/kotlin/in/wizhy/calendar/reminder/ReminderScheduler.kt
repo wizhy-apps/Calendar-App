@@ -8,7 +8,6 @@ import `in`.wizhy.calendar.domain.model.CalendarEvent
 import `in`.wizhy.calendar.domain.model.EventTiming
 import `in`.wizhy.calendar.domain.recurrence.RecurrenceExpander
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId

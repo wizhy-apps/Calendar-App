@@ -22,7 +22,7 @@ data class CalendarWithCount(
 
 data class CalendarsUiState(
     val calendars: List<CalendarWithCount> = emptyList(),
-    val catalogPacks: List<HolidayCalendarPack> = HolidayCalendarCatalog.packs,
+    val catalogPacks: List<HolidayCalendarPack> = emptyList(),
     val addedCatalogNames: Set<String> = emptySet(),
     val addingCatalogId: String? = null,
     val isLoading: Boolean = true,
@@ -34,7 +34,8 @@ class CalendarsViewModel(
     private val eventRepository: EventRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CalendarsUiState())
+    private val catalogPacks by lazy { HolidayCalendarCatalog.packs }
+    private val _uiState = MutableStateFlow(CalendarsUiState(catalogPacks = catalogPacks))
     val uiState: StateFlow<CalendarsUiState> = _uiState.asStateFlow()
 
     init {

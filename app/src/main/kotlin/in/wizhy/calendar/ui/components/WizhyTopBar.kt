@@ -23,9 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -38,10 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -164,35 +158,6 @@ fun WizhyCalendarTopBar(
             titleContentColor = MaterialTheme.colorScheme.onBackground,
         ),
     )
-}
-
-/**
- * Inline segmented view selector for wide screens or sub-header placement.
- */
-@Composable
-fun CalendarViewSegmentedSelector(
-    viewMode: CalendarViewMode,
-    onViewModeChange: (CalendarViewMode) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        CalendarViewMode.entries.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = viewMode == mode,
-                onClick = { onViewModeChange(mode) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = CalendarViewMode.entries.size,
-                ),
-            ) {
-                Text(
-                    text = mode.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
 }
 
 /**

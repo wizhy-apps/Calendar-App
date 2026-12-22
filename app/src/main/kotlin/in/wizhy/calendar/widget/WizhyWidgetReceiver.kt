@@ -12,11 +12,16 @@ import `in`.wizhy.calendar.R
 import `in`.wizhy.calendar.WizhyCalendarApp
 import `in`.wizhy.calendar.domain.calendar.AgendaBuilder
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private val WIDGET_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM")
+private val WIDGET_PREFIX_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 
 /**
  * Native Android home-screen widget displaying today's date, upcoming events from Room,
@@ -39,18 +44,25 @@ class WizhyWidgetReceiver : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val today = LocalDate.now()
-                val events = app.eventRepository.getAllEvents()
+                val endDate = today.plusDays(7)
+                val zone = ZoneId.systemDefault()
+                val events = app.eventRepository.observeEventsInRange(
+                    startInstant = today.atStartOfDay(zone).toInstant(),
+                    endInstant = endDate.atTime(LocalTime.MAX).atZone(zone).toInstant(),
+                    startDate = today,
+                    endDate = endDate,
+                ).first()
                 val calendars = app.calendarRepository.observeCalendars().first().associateBy { it.id }
                 val upcoming = AgendaBuilder.buildAgenda(
                     events = events,
                     calendarsById = calendars,
                     fromDate = today,
-                    toDate = today.plusDays(7),
+                    toDate = endDate,
                 )
 
-                val dateTitle = today.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
+                val dateTitle = today.format(WIDGET_DATE_FORMATTER)
                 val lines = upcoming.flatMap { group ->
-                    val prefix = if (group.date == today) "" else "${group.date.format(DateTimeFormatter.ofPattern("d MMM"))} • "
+                    val prefix = if (group.date == today) "" else "${group.date.format(WIDGET_PREFIX_FORMATTER)} • "
                     group.events.map { ev -> "$prefix${ev.timeLabel} — ${ev.title}" }
                 }.take(4)
 

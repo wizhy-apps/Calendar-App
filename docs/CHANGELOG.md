@@ -4,6 +4,21 @@
 
 ---
 
+## [1.2.1] — 2026-12-23 — Phase 3 Dead-Code Removal & Startup/Performance Optimization
+
+### Changed & Optimized
+- **Dead-Code Removal:** Removed unused `MonthHeaderBar` composable and `onMonthTitleClick` parameter from `MonthCalendarView`, unused `CalendarViewSegmentedSelector` from `WizhyTopBar`, unused imports across 6 files, and unreferenced `backup_rules.xml` / `data_extraction_rules.xml`.
+- **Startup, CPU & Memory Optimizations:**
+  - Moved `AppShellViewModel.observeEvents()` recurrence/layout/agenda mapping onto `Dispatchers.Default` and replaced untyped `listOf<Any>` + unchecked casts with a private data class.
+  - Deferred `CalendarsViewModel` creation and `HolidayCalendarCatalog.packs` access until the Calendars tab is opened to avoid eager cold-start allocations and N+1 count queries.
+  - Hoisted `DateTimeFormatter.ofPattern(...)` instances to file-level constants across 9 files.
+  - Lightened `MonthDayCellView` by replacing inner `Surface` with `Box` + `clip` + `background` (with `shadowElevation` on selected cell).
+  - Moved `IcsCodec.parse(...)`, duplicate-key set building, and `IcsCodec.export(...)` off the main thread onto `Dispatchers.Default` in `ImportExportScreen`.
+  - Switched `WizhyWidgetReceiver` from `getAllEvents()` to `observeEventsInRange(...).first()` to avoid scanning old non-recurring events.
+- **Build & Repo Hygiene:** Added `androidResources { localeFilters += listOf("en") }`, ignored `*.zip` in `.gitignore`, and fixed GitHub org URL in `PROJECT_LANDSCAPE.md` (`wizhy-studio/` → `wizhy-apps/`).
+
+---
+
 ## [1.2.0] — 2026-12-23 — Reference UI Redesign (Dark Pull-Up Sheet & Center Coral Nav Bar)
 
 ### Added & Redesigned

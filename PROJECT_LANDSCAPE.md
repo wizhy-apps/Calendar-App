@@ -9,7 +9,7 @@
 | :--- | :--- |
 | **App Name** | Calendar App |
 | **Package / Application ID** | `in.wizhy.calendar` |
-| **GitHub Repository** | `https://github.com/wizhy-studio/Calendar-App` |
+| **GitHub Repository** | `https://github.com/wizhy-apps/Calendar-App` |
 | **Active Branch** | `main` |
 | **Version / SDKs** | `1.0.0` • `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36` |
 | **Status** | In Progress |

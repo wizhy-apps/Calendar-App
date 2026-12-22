@@ -43,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -71,6 +70,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
+
+private val MONTH_YEAR_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
 
 /**
  * Main responsive application shell hosting the four top-level tabs,
@@ -109,7 +110,7 @@ fun WizhyAppShell(
     var showMonthYearPicker by remember { mutableStateOf(false) }
 
     val monthYearTitle = remember(uiState.displayedMonth) {
-        uiState.displayedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+        uiState.displayedMonth.format(MONTH_YEAR_FORMATTER)
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -196,7 +197,6 @@ fun WizhyAppShell(
                         onCreateEventClick = {
                             onNavigate(EventCreateRoute(initialDateIso = uiState.selectedDate.toString()))
                         },
-                        onMonthTitleClick = { showMonthYearPicker = true },
                         onMonthSelected = onMonthSelected,
                         modifier = contentModifier,
                     )

@@ -351,15 +351,16 @@ private fun formatReminders(reminders: List<Int>): String {
     }
 }
 
+private val DETAIL_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy")
+private val DETAIL_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
+
 private fun formatTiming(timing: EventTiming): String {
-    val dateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy")
-    val timeFormatter = DateTimeFormatter.ofPattern("h:mm a")
     return when (timing) {
         is EventTiming.AllDay -> {
             if (timing.startDate == timing.endDate) {
-                "${timing.startDate.format(dateFormatter)} (All day)"
+                "${timing.startDate.format(DETAIL_DATE_FORMATTER)} (All day)"
             } else {
-                "${timing.startDate.format(dateFormatter)} – ${timing.endDate.format(dateFormatter)}"
+                "${timing.startDate.format(DETAIL_DATE_FORMATTER)} – ${timing.endDate.format(DETAIL_DATE_FORMATTER)}"
             }
         }
         is EventTiming.Timed -> {
@@ -367,10 +368,10 @@ private fun formatTiming(timing: EventTiming): String {
             val start = LocalDateTime.ofInstant(timing.start, zone)
             val end = LocalDateTime.ofInstant(timing.end, zone)
             if (start.toLocalDate() == end.toLocalDate()) {
-                "${start.toLocalDate().format(dateFormatter)}\n${start.format(timeFormatter)} – ${end.format(timeFormatter)}"
+                "${start.toLocalDate().format(DETAIL_DATE_FORMATTER)}\n${start.format(DETAIL_TIME_FORMATTER)} – ${end.format(DETAIL_TIME_FORMATTER)}"
             } else {
-                "${start.toLocalDate().format(dateFormatter)}, ${start.format(timeFormatter)} –\n" +
-                    "${end.toLocalDate().format(dateFormatter)}, ${end.format(timeFormatter)}"
+                "${start.toLocalDate().format(DETAIL_DATE_FORMATTER)}, ${start.format(DETAIL_TIME_FORMATTER)} –\n" +
+                    "${end.toLocalDate().format(DETAIL_DATE_FORMATTER)}, ${end.format(DETAIL_TIME_FORMATTER)}"
             }
         }
     }

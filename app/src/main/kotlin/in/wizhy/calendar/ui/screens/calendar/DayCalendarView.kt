@@ -50,6 +50,7 @@ import java.time.format.DateTimeFormatter
 
 private val DAY_HOUR_HEIGHT: Dp = 56.dp
 private val DAY_GUTTER_WIDTH: Dp = 56.dp
+private val DAY_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy")
 
 /**
  * Vertical daily timeline view with all-day section, 24-hour time labels,
@@ -68,7 +69,7 @@ fun DayCalendarView(
     val spacing = LocalWizhySpacing.current
     val isDark = LocalIsDarkTheme.current
     val dateLabel = remember(selectedDate) {
-        selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy"))
+        selectedDate.format(DAY_DATE_FORMATTER)
     }
 
     val scrollState = rememberScrollState()

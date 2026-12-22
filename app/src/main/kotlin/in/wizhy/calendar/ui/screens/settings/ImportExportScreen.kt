@@ -71,14 +71,17 @@ fun ImportExportScreen(
                     return@launch
                 }
                 val defaultCal = calendarRepository.ensureDefaultCalendar()
-                val parsed = IcsCodec.parse(content, targetCalendarId = defaultCal.id)
                 val existing = eventRepository.getAllEvents()
-                val existingKeys = existing.map { it.title to it.timing }.toSet()
-                val unique = parsed.events.filterNot { (it.title to it.timing) in existingKeys }
+                val (unique, skippedCount, duplicateCount) = withContext(Dispatchers.Default) {
+                    val parsed = IcsCodec.parse(content, targetCalendarId = defaultCal.id)
+                    val existingKeys = existing.mapTo(HashSet(existing.size)) { it.title to it.timing }
+                    val uniqueEvents = parsed.events.filterNot { (it.title to it.timing) in existingKeys }
+                    Triple(uniqueEvents, parsed.skippedCount, parsed.events.size - uniqueEvents.size)
+                }
 
                 pendingImportEvents = unique
-                pendingSkippedCount = parsed.skippedCount
-                pendingDuplicateCount = parsed.events.size - unique.size
+                pendingSkippedCount = skippedCount
+                pendingDuplicateCount = duplicateCount
                 statusMessage = null
             } catch (_: Exception) {
                 statusMessage = "Unable to parse the selected .ics file."
@@ -93,7 +96,9 @@ fun ImportExportScreen(
         scope.launch {
             try {
                 val events = eventRepository.getAllEvents()
-                val ics = IcsCodec.export(events)
+                val ics = withContext(Dispatchers.Default) {
+                    IcsCodec.export(events)
+                }
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
                         it.write(ics)

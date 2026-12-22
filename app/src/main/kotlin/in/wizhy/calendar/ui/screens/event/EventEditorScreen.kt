@@ -5,14 +5,9 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,13 +53,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -79,16 +70,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import `in`.wizhy.calendar.domain.recurrence.RecurrenceEditScope
 import `in`.wizhy.calendar.domain.recurrence.RecurrenceEndType
@@ -111,6 +97,8 @@ import java.util.Locale
 
 private enum class DateTarget { START, END, UNTIL }
 private enum class TimeTarget { START, END }
+private val EDITOR_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+private val EDITOR_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
 
 private val REMINDER_PRESETS: List<Pair<Int, String>> = listOf(
     0 to "At time",
@@ -181,9 +169,6 @@ fun EventEditorScreen(
     ) { _ ->
         showNotificationRationale = false
     }
-
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy") }
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("h:mm a") }
 
     ModalBottomSheet(
         onDismissRequest = onCancelClick,
@@ -314,8 +299,8 @@ fun EventEditorScreen(
 
                         DateTimeRow(
                             label = "Starts",
-                            dateText = uiState.startDate.format(dateFormatter),
-                            timeText = if (uiState.isAllDay) null else uiState.startTime.format(timeFormatter),
+                            dateText = uiState.startDate.format(EDITOR_DATE_FORMATTER),
+                            timeText = if (uiState.isAllDay) null else uiState.startTime.format(EDITOR_TIME_FORMATTER),
                             onDateClick = { activeDateTarget = DateTarget.START },
                             onTimeClick = { activeTimeTarget = TimeTarget.START },
                         )
@@ -324,8 +309,8 @@ fun EventEditorScreen(
 
                         DateTimeRow(
                             label = "Ends",
-                            dateText = uiState.endDate.format(dateFormatter),
-                            timeText = if (uiState.isAllDay) null else uiState.endTime.format(timeFormatter),
+                            dateText = uiState.endDate.format(EDITOR_DATE_FORMATTER),
+                            timeText = if (uiState.isAllDay) null else uiState.endTime.format(EDITOR_TIME_FORMATTER),
                             onDateClick = { activeDateTarget = DateTarget.END },
                             onTimeClick = { activeTimeTarget = TimeTarget.END },
                         )
@@ -520,7 +505,7 @@ fun EventEditorScreen(
                             if (uiState.recurrenceEndType == RecurrenceEndType.UNTIL_DATE) {
                                 TextButton(onClick = { activeDateTarget = DateTarget.UNTIL }) {
                                     Text(
-                                        text = "Until: ${(uiState.recurrenceUntilDate ?: uiState.startDate.plusMonths(1)).format(dateFormatter)}",
+                                        text = "Until: ${(uiState.recurrenceUntilDate ?: uiState.startDate.plusMonths(1)).format(EDITOR_DATE_FORMATTER)}",
                                     )
                                 }
                             } else if (uiState.recurrenceEndType == RecurrenceEndType.COUNT) {

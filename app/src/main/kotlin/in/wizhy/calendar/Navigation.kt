@@ -77,10 +77,19 @@ fun MainNavigation(
         onBack = { backStack.removeLastOrNull() },
         entryProvider = entryProvider {
             entry<MainShell> {
-                val calendarsVm: CalendarsViewModel = viewModel(
-                    factory = CalendarsViewModel.Factory(calendarRepository, eventRepository),
-                )
-                val calendarsState by calendarsVm.uiState.collectAsStateWithLifecycle()
+                var calendarsTabOpened by remember { mutableStateOf(false) }
+                if (uiState.selectedTab == BottomNavTab.CALENDARS) {
+                    calendarsTabOpened = true
+                }
+                val calendarsVm: CalendarsViewModel? = if (calendarsTabOpened) {
+                    viewModel(
+                        factory = CalendarsViewModel.Factory(calendarRepository, eventRepository),
+                    )
+                } else {
+                    null
+                }
+                val calendarsState = calendarsVm?.uiState?.collectAsStateWithLifecycle()?.value
+                    ?: `in`.wizhy.calendar.viewmodel.CalendarsUiState()
                 var createSheetDateIso by remember { mutableStateOf<String?>(null) }
 
                 WizhyAppShell(
@@ -101,12 +110,12 @@ fun MainNavigation(
                     onTimeFormatChange = onTimeFormatChange,
                     onWeekStartChange = onWeekStartChange,
                     onDefaultReminderChange = onDefaultReminderChange,
-                    onToggleCalendarVisibility = calendarsVm::toggleVisibility,
-                    onCreateCalendar = calendarsVm::createCalendar,
-                    onAddCatalogCalendar = calendarsVm::addCatalogCalendar,
-                    onUpdateCalendar = calendarsVm::updateCalendar,
-                    onDeleteCalendar = calendarsVm::deleteCalendar,
-                    onClearCalendarError = calendarsVm::clearError,
+                    onToggleCalendarVisibility = { calendarsVm?.toggleVisibility(it) },
+                    onCreateCalendar = { name, color -> calendarsVm?.createCalendar(name, color) },
+                    onAddCatalogCalendar = { calendarsVm?.addCatalogCalendar(it) },
+                    onUpdateCalendar = { cal, name, color -> calendarsVm?.updateCalendar(cal, name, color) },
+                    onDeleteCalendar = { calendarsVm?.deleteCalendar(it) },
+                    onClearCalendarError = { calendarsVm?.clearError() },
                     onNavigate = { route ->
                         when (route) {
                             is EventCreateRoute -> {

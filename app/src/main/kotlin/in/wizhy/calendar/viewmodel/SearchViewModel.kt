@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private val SEARCH_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+private val SEARCH_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
+
 data class SearchResultItem(
     val eventId: Long,
     val title: String,
@@ -72,13 +75,11 @@ class SearchViewModel(
     ): SearchResultItem {
         val cal = calendars[event.calendarId]
         val color = event.colorOverride ?: cal?.color ?: EventColor.BLUE
-        val dateFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
-        val timeFmt = DateTimeFormatter.ofPattern("h:mm a")
         val label = when (val t = event.timing) {
-            is EventTiming.AllDay -> "${t.startDate.format(dateFmt)} • All day"
+            is EventTiming.AllDay -> "${t.startDate.format(SEARCH_DATE_FORMATTER)} • All day"
             is EventTiming.Timed -> {
                 val ldt = LocalDateTime.ofInstant(t.start, ZoneId.systemDefault())
-                "${ldt.toLocalDate().format(dateFmt)} • ${ldt.format(timeFmt)}"
+                "${ldt.toLocalDate().format(SEARCH_DATE_FORMATTER)} • ${ldt.format(SEARCH_TIME_FORMATTER)}"
             }
         }
         return SearchResultItem(

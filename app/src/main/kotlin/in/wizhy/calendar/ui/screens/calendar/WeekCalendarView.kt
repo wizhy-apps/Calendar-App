@@ -54,6 +54,8 @@ import java.util.Locale
 
 private val WEEK_HOUR_HEIGHT: Dp = 48.dp
 private val TIME_GUTTER_WIDTH: Dp = 48.dp
+private val WEEK_START_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
+private val WEEK_END_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
 /**
  * 7-day responsive week timeline view with all-day strip, 24-hour time grid,
@@ -82,9 +84,7 @@ fun WeekCalendarView(
     val weekRangeLabel = remember(weekDates) {
         val first = weekDates.first()
         val last = weekDates.last()
-        val startFmt = DateTimeFormatter.ofPattern("MMM d")
-        val endFmt = DateTimeFormatter.ofPattern("MMM d, yyyy")
-        "${first.format(startFmt)} – ${last.format(endFmt)}"
+        "${first.format(WEEK_START_FORMATTER)} – ${last.format(WEEK_END_FORMATTER)}"
     }
 
     val hasAnyAllDay = remember(weekDates, dayLayouts) {

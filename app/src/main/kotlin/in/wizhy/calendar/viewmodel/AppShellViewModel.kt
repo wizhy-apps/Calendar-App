@@ -30,6 +30,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,9 +38,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private data class CalendarEventsPayload(
+    val eventsByDate: Map<LocalDate, List<MonthEventSummary>>,
+    val timelineLayoutsByDate: Map<LocalDate, DayTimelineLayout>,
+    val agendaGroups: List<AgendaDayGroup>,
+    val pastAgendaGroups: List<AgendaDayGroup>,
+)
 
 data class AppShellUiState(
     val selectedTab: BottomNavTab = BottomNavTab.CALENDAR,
@@ -175,25 +184,24 @@ class AppShellViewModel(
                     toDate = today.minusDays(1),
                 ).asReversed()
 
-                listOf<Any>(monthMap, timelineMap, agenda, pastAgenda)
-            }.collect { payload ->
-                @Suppress("UNCHECKED_CAST")
-                val monthMap = payload[0] as Map<LocalDate, List<MonthEventSummary>>
-                @Suppress("UNCHECKED_CAST")
-                val timelineMap = payload[1] as Map<LocalDate, DayTimelineLayout>
-                @Suppress("UNCHECKED_CAST")
-                val agenda = payload[2] as List<AgendaDayGroup>
-                @Suppress("UNCHECKED_CAST")
-                val pastAgenda = payload[3] as List<AgendaDayGroup>
-                _uiState.update {
-                    it.copy(
-                        eventsByDate = monthMap,
-                        timelineLayoutsByDate = timelineMap,
-                        agendaGroups = agenda,
-                        pastAgendaGroups = pastAgenda,
-                    )
-                }
+                CalendarEventsPayload(
+                    eventsByDate = monthMap,
+                    timelineLayoutsByDate = timelineMap,
+                    agendaGroups = agenda,
+                    pastAgendaGroups = pastAgenda,
+                )
             }
+                .flowOn(Dispatchers.Default)
+                .collect { payload ->
+                    _uiState.update {
+                        it.copy(
+                            eventsByDate = payload.eventsByDate,
+                            timelineLayoutsByDate = payload.timelineLayoutsByDate,
+                            agendaGroups = payload.agendaGroups,
+                            pastAgendaGroups = payload.pastAgendaGroups,
+                        )
+                    }
+                }
         }
     }
 

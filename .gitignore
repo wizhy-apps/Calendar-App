@@ -84,3 +84,4 @@ Archive/
 backup_*/
 *.bak
 Backup/
+*.zip

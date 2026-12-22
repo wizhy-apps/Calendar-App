@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CalendarViewDay
-import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.ImportExport
@@ -47,7 +44,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import `in`.wizhy.calendar.ui.components.CalendarViewMode
-import `in`.wizhy.calendar.ui.components.CalendarViewSegmentedSelector
 import `in`.wizhy.calendar.ui.components.WizhyEmptyState
 import `in`.wizhy.calendar.ui.components.WizhyInfoSheet
 import `in`.wizhy.calendar.ui.components.WizhySectionTopBar
@@ -61,7 +57,6 @@ import `in`.wizhy.calendar.ui.theme.ThemeMode
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun CalendarShellScreen(
@@ -82,7 +77,6 @@ fun CalendarShellScreen(
     onEventClick: (Long) -> Unit,
     onCreateEventClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onMonthTitleClick: (() -> Unit)? = null,
     onMonthSelected: ((YearMonth) -> Unit)? = null,
 ) {
     val spacing = LocalWizhySpacing.current
@@ -107,7 +101,6 @@ fun CalendarShellScreen(
                     onNextMonth = onNextMonth,
                     onEventClick = onEventClick,
                     onCreateEventClick = onCreateEventClick,
-                    onMonthTitleClick = onMonthTitleClick,
                     onMonthSelected = onMonthSelected,
                 )
 

@@ -45,6 +45,8 @@ import `in`.wizhy.calendar.ui.theme.LocalWizhySpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+private val AGENDA_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+
 /**
  * Chronological list of upcoming events grouped by date.
  */
@@ -145,7 +147,7 @@ private fun AgendaDateHeader(
 ) {
     val spacing = LocalWizhySpacing.current
     val label = remember(date, today) {
-        val base = date.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))
+        val base = date.format(AGENDA_DATE_FORMATTER)
         when (date) {
             today -> "Today • $base"
             today.plusDays(1) -> "Tomorrow • $base"
