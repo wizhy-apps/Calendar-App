@@ -43,6 +43,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +53,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import java.time.Instant
+import java.time.ZoneOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -393,160 +399,61 @@ private fun MonthHeaderBar(
 }
 
 /**
- * Interactive month and year picker dialog allowing quick navigation to any month/year.
+ * Standard Material 3 DatePickerDialog allowing the user to pick any year,
+ * browse months, and jump directly to a specific date (or back to Today).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonthYearPickerDialog(
     initialYearMonth: YearMonth,
     onSelect: (YearMonth) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val spacing = LocalWizhySpacing.current
-    val currentYearMonth = remember { YearMonth.now() }
-    val yearRange = remember(initialYearMonth, currentYearMonth) {
-        val minYear = minOf(initialYearMonth.year, currentYearMonth.year) - 50
-        val maxYear = maxOf(initialYearMonth.year, currentYearMonth.year) + 50
-        (minYear..maxYear).toList()
+    val initialMillis = remember(initialYearMonth) {
+        initialYearMonth.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }
-    var selectedYear by remember(initialYearMonth) { mutableIntStateOf(initialYearMonth.year) }
-    var selectedMonth by remember(initialYearMonth) { mutableStateOf(initialYearMonth.month) }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialMillis,
+        initialDisplayedMonthMillis = initialMillis,
+    )
 
-    val yearListState = rememberLazyListState()
-    LaunchedEffect(Unit) {
-        val index = yearRange.indexOf(selectedYear).coerceAtLeast(0)
-        yearListState.scrollToItem((index - 2).coerceAtLeast(0))
-    }
-
-    AlertDialog(
+    DatePickerDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Jump to month & year",
-                style = MaterialTheme.typography.titleLarge,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val millis = datePickerState.selectedDateMillis
+                        ?: datePickerState.displayedMonthMillis
+                    if (millis != null) {
+                        val pickedDate = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                        onSelect(YearMonth.from(pickedDate))
+                    }
+                    onDismiss()
+                },
             ) {
-                // Year selector strip
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    Text(
-                        text = "Year",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    LazyRow(
-                        state = yearListState,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        items(yearRange, key = { it }) { year ->
-                            val isSelected = year == selectedYear
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                modifier = Modifier
-                                    .clip(MaterialTheme.shapes.small)
-                                    .clickable { selectedYear = year },
-                            ) {
-                                Text(
-                                    text = year.toString(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 3 x 4 Month grid
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    Text(
-                        text = "Month",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val months = Month.entries
-                    val locale = Locale.getDefault()
-                    for (row in 0 until 4) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                        ) {
-                            for (col in 0 until 3) {
-                                val month = months[row * 3 + col]
-                                val isSelected = month == selectedMonth
-                                val isCurrent = selectedYear == currentYearMonth.year && month == currentYearMonth.month
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = when {
-                                        isSelected -> MaterialTheme.colorScheme.primary
-                                        isCurrent -> MaterialTheme.colorScheme.primaryContainer
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(MaterialTheme.shapes.small)
-                                        .clickable { selectedMonth = month },
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(vertical = 10.dp),
-                                    ) {
-                                        Text(
-                                            text = month.getDisplayName(TextStyle.SHORT, locale),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = when {
-                                                isSelected -> MaterialTheme.colorScheme.onPrimary
-                                                isCurrent -> MaterialTheme.colorScheme.onPrimaryContainer
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                Text("OK")
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(
                     onClick = {
-                        onSelect(currentYearMonth)
+                        onSelect(YearMonth.now())
                         onDismiss()
                     },
                 ) {
-                    Text("This month")
+                    Text("Today")
                 }
                 TextButton(onClick = onDismiss) {
                     Text("Cancel")
                 }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSelect(YearMonth.of(selectedYear, selectedMonth))
-                    onDismiss()
-                },
-            ) {
-                Text("Go")
-            }
-        },
-    )
+    ) {
+        DatePicker(state = datePickerState)
+    }
 }
 
 @Composable

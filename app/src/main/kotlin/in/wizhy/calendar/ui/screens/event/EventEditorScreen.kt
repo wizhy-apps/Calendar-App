@@ -188,38 +188,71 @@ fun EventEditorScreen(
     ModalBottomSheet(
         onDismissRequest = onCancelClick,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
+        dragHandle = null,
+        containerColor = androidx.compose.ui.graphics.Color(0xFF0A0E26),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Sheet header matching Theme / Time Format / Week Starts On feel
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            androidx.compose.ui.graphics.Color(0xFF0A0E26),
+                            androidx.compose.ui.graphics.Color(0xFF040614),
+                        ),
+                    ),
+                ),
+        ) {
+            // Matching dark midnight-navy header band from homepage events sheet
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(onClick = animateDismissAndClose) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Cancel",
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = animateDismissAndClose) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Cancel",
+                            tint = androidx.compose.ui.graphics.Color.White,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(androidx.compose.ui.graphics.Color(0xFFFF7A5C)),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = if (uiState.isEditMode) "Edit event" else "New event",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = androidx.compose.ui.graphics.Color.White,
                     )
                 }
-                Text(
-                    text = if (uiState.isEditMode) "Edit event" else "New event",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
                 Button(
                     onClick = { onSaveClick(null) },
                     enabled = !uiState.isSaving && !uiState.isLoading,
-                    modifier = Modifier.padding(end = spacing.xs),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.ui.graphics.Color(0xFFFF7A5C),
+                        contentColor = androidx.compose.ui.graphics.Color.White,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Text(if (uiState.isSaving) "Saving…" else "Save")
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Inner white rounded form sheet matching homepage events sheet
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
 
             val innerPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
             run {
@@ -699,6 +732,7 @@ fun EventEditorScreen(
                 Spacer(modifier = Modifier.height(spacing.lg))
             }
         }
+    }
     }
     }
     }
